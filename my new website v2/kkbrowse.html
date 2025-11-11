@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kkBrowserV2</title>
+<style>
+  :root {
+    --bg: #f0f0f0;
+    --text: #000;
+    --header: #0078d7;
+    --tab-bg: #ddd;
+    --tab-text: #000;
+    --tab-active-bg: #fff;
+  }
+
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  header {
+    background-color: var(--header);
+    color: white;
+    display: flex;
+    align-items: center;
+    padding: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+
+  #tabs {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .tab {
+    background: var(--tab-bg);
+    color: var(--tab-text);
+    border: 1px solid #ccc;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 5px;
+  }
+
+  .tab.active {
+    background: var(--tab-active-bg);
+    font-weight: bold;
+  }
+
+  #addTabBtn {
+    margin-left: 5px;
+    background: #4caf50;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  #closeTabBtn {
+    margin-left: 5px;
+    background: #d9534f;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  #addressBar {
+    flex: 1;
+    margin-left: 10px;
+    padding: 6px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+  }
+
+  #settingsBtn {
+    margin-left: 10px;
+    cursor: pointer;
+  }
+
+  iframe {
+    width: 100%;
+    height: calc(100vh - 90px);
+    border: none;
+    background: white;
+  }
+
+  #loadingCircle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border: 6px solid #f3f3f3;
+    border-top: 6px solid var(--header);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    display: none;
+  }
+
+  @keyframes spin {
+    0% {transform: translate(-50%, -50%) rotate(0deg);}
+    100% {transform: translate(-50%, -50%) rotate(360deg);}
+  }
+
+  #settings {
+    position: fixed;
+    top: 10%;
+    left: 30%;
+    width: 40%;
+    background: var(--settings-bg, white);
+    border: 2px solid #ccc;
+    padding: 15px;
+    display: none;
+    border-radius: 10px;
+    z-index: 10;
+  }
+
+  #noInternet {
+    display: none;
+    text-align: center;
+    margin-top: 50px;
+  }
+
+  label, select, input {
+    display: block;
+    margin: 5px 0;
+  }
+
+  /* Home Page Styling */
+  #homePage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: calc(100vh - 90px);
+    text-align: center;
+  }
+
+  #homePage h1 {
+    font-size: 36px;
+    margin-bottom: 10px;
+  }
+
+  #homePage p {
+    font-size: 18px;
+    margin-bottom: 25px;
+  }
+
+  #searchBar {
+    padding: 10px;
+    width: 320px;
+    border-radius: 6px;
+    border: 1px solid #aaa;
+    font-size: 16px;
+    text-align: center;
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div id="tabs"></div>
+  <button id="addTabBtn">+</button>
+  <button id="closeTabBtn">×</button>
+  <input type="text" id="addressBar" placeholder="Enter URL (e.g., youtube.com)">
+  <button id="goBtn">Go</button>
+  <button id="settingsBtn">⚙️</button>
+</header>
+
+<div id="loadingCircle"></div>
+<div id="noInternet"><h2>No Internet Connection</h2></div>
+
+<div id="homePage">
+  <h1>kkBrowserV2</h1>
+  <p>Search the web</p>
+  <input type="text" id="searchBar" placeholder="Type to search...">
+</div>
+
+<iframe id="browserFrame"></iframe>
+
+<!-- Settings Window -->
+<div id="settings">
+  <h3>Browser Settings</h3>
+
+  <label>Theme Color:
+    <select id="themeSelect">
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="blue">Blue</option>
+      <option value="green">Green</option>
+    </select>
+  </label>
+
+  <label>Text Size:
+    <select id="textSizeSelect">
+      <option value="small">Small</option>
+      <option value="medium">Medium</option>
+      <option value="large">Large</option>
+    </select>
+  </label>
+
+  <label>Text Style:
+    <select id="textStyleSelect">
+      <option value="normal">Normal</option>
+      <option value="serif">Serif</option>
+      <option value="mono">Monospace</option>
+      <option value="cursive">Cursive</option>
+    </select>
+  </label>
+
+  <button id="checkUpdatesBtn">Check for Updates</button>
+  <button id="saveSettingsBtn">Save Settings</button>
+  <button id="closeSettingsBtn">Close</button>
+</div>
+
+<script>
+const blockedSites = ["badsite.com", "malware.com"];
+const tabsContainer = document.getElementById("tabs");
+const addressBar = document.getElementById("addressBar");
+const goBtn = document.getElementById("goBtn");
+const browserFrame = document.getElementById("browserFrame");
+const loadingCircle = document.getElementById("loadingCircle");
+const settings = document.getElementById("settings");
+const settingsBtn = document.getElementById("settingsBtn");
+const noInternet = document.getElementById("noInternet");
+const homePage = document.getElementById("homePage");
+const searchBar = document.getElementById("searchBar");
+const addTabBtn = document.getElementById("addTabBtn");
+const closeTabBtn = document.getElementById("closeTabBtn");
+
+let currentTab = 0;
+let tabs = [{ url: "home" }];
+let hasShownDevMessage = localStorage.getItem("kkbrowserV2-devMessageShown") === "true";
+
+// Check connection
+function checkInternet() {
+  if (!navigator.onLine) {
+    noInternet.style.display = "block";
+    browserFrame.style.display = "none";
+    homePage.style.display = "none";
+  } else {
+    noInternet.style.display = "none";
+  }
+}
+
+// Tabs
+function createTab(url = "home") {
+  tabs.push({ url });
+  renderTabs();
+  switchTab(tabs.length - 1);
+}
+
+function closeTab(index) {
+  if (tabs.length > 1) {
+    tabs.splice(index, 1);
+    currentTab = Math.max(0, index - 1);
+    renderTabs();
+    switchTab(currentTab);
+  } else {
+    alert("You must have at least one tab open.");
+  }
+}
+
+function renderTabs() {
+  tabsContainer.innerHTML = "";
+  tabs.forEach((tab, index) => {
+    const div = document.createElement("div");
+    div.textContent = "Tab " + (index + 1);
+    div.className = "tab" + (index === currentTab ? " active" : "");
+    div.onclick = () => switchTab(index);
+    tabsContainer.appendChild(div);
+  });
+}
+
+function switchTab(index) {
+  currentTab = index;
+  renderTabs();
+  const url = tabs[index].url;
+  if (url === "home") {
+    showHomePage();
+  } else {
+    loadPage(url);
+  }
+}
+
+function showHomePage() {
+  homePage.style.display = "flex";
+  browserFrame.style.display = "none";
+  addressBar.value = "";
+}
+
+function loadPage(url) {
+  checkInternet();
+  if (!navigator.onLine) return;
+
+  if (!url.startsWith("http")) url = "https://" + url;
+  for (let site of blockedSites) {
+    if (url.includes(site)) {
+      alert("This website is blocked for security reasons!");
+      return;
+    }
+  }
+
+  homePage.style.display = "none";
+  browserFrame.style.display = "block";
+  loadingCircle.style.display = "block";
+  browserFrame.src = url;
+
+  browserFrame.onload = () => {
+    loadingCircle.style.display = "none";
+
+    // Show development message only once for new users
+    if (!hasShownDevMessage) {
+      alert("Hey, if you're on this website, it's still in development. You can still use it after all, but the websites will not load correctly, but I'm still fixing this, but it will get more updates later on, but that's all I want to tell you. You can still look around a bit, but this website is in development.");
+      localStorage.setItem("kkbrowserV2-devMessageShown", "true");
+      hasShownDevMessage = true;
+    }
+  };
+}
+
+// Home page search
+searchBar.addEventListener("keypress", e => {
+  if (e.key === "Enter") {
+    const query = searchBar.value.trim();
+    if (query) {
+      if (query.includes(".com")) loadPage(query);
+      else loadPage("https://www.google.com/search?q=" + encodeURIComponent(query));
+    }
+  }
+});
+
+// Go button
+goBtn.onclick = () => {
+  const url = addressBar.value.trim();
+  if (url) {
+    tabs[currentTab].url = url;
+    loadPage(url);
+  }
+};
+
+// Settings open/close
+settingsBtn.onclick = () => settings.style.display = "block";
+document.getElementById("closeSettingsBtn").onclick = () => settings.style.display = "none";
+
+// Themes
+const themes = {
+  light: {"--bg":"#f0f0f0","--text":"#000","--header":"#0078d7"},
+  dark: {"--bg":"#222","--text":"#fff","--header":"#333"},
+  blue: {"--bg":"#e6f0ff","--text":"#003366","--header":"#0055cc"},
+  green: {"--bg":"#e8f5e9","--text":"#004d00","--header":"#009933"}
+};
+
+function applyTheme(theme) {
+  for (let key in themes[theme]) {
+    document.body.style.setProperty(key, themes[theme][key]);
+  }
+}
+
+function applyTextSize(size) {
+  document.body.style.fontSize = size === "small" ? "12px" :
+                                 size === "large" ? "18px" : "14px";
+}
+
+function applyTextStyle(style) {
+  document.body.style.fontFamily = style === "serif" ? "Georgia, serif" :
+                                   style === "mono" ? "Courier New, monospace" :
+                                   style === "cursive" ? "Comic Sans MS, cursive" :
+                                   "Arial, sans-serif";
+}
+
+// Settings storage
+function loadSettings() {
+  const saved = JSON.parse(localStorage.getItem("kkbrowserv2-settings") || "{}");
+  if (saved.theme) {
+    document.getElementById("themeSelect").value = saved.theme;
+    applyTheme(saved.theme);
+  }
+  if (saved.textSize) {
+    document.getElementById("textSizeSelect").value = saved.textSize;
+    applyTextSize(saved.textSize);
+  }
+  if (saved.textStyle) {
+    document.getElementById("textStyleSelect").value = saved.textStyle;
+    applyTextStyle(saved.textStyle);
+  }
+}
+
+document.getElementById("saveSettingsBtn").onclick = () => {
+  const theme = document.getElementById("themeSelect").value;
+  const textSize = document.getElementById("textSizeSelect").value;
+  const textStyle = document.getElementById("textStyleSelect").value;
+  applyTheme(theme);
+  applyTextSize(textSize);
+  applyTextStyle(textStyle);
+  localStorage.setItem("kkbrowserv2-settings", JSON.stringify({theme, textSize, textStyle}));
+  alert("Settings saved!");
+};
+
+// Update simulation
+document.getElementById("checkUpdatesBtn").onclick = () => {
+  alert("A new kkBrowserV2 update is available! Restarting now to apply fixes...");
+  setTimeout(() => location.reload(), 2500);
+};
+
+// Buttons
+addTabBtn.onclick = () => createTab("home");
+closeTabBtn.onclick = () => closeTab(currentTab);
+
+window.addEventListener("online", checkInternet);
+window.addEventListener("offline", checkInternet);
+
+// Start
+loadSettings();
+renderTabs();
+switchTab(0);
+checkInternet();
+</script>
+
+</body>
+</html>
